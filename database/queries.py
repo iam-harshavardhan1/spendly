@@ -142,3 +142,20 @@ def get_category_breakdown(user_id, date_from=None, date_to=None):
         }
         for row, pct in zip(rows, raw_pcts)
     ]
+
+
+def insert_expense(user_id, amount, category, date, description=None):
+    """Save a new expense for user_id and return its id."""
+    conn = get_db()
+    try:
+        cursor = conn.execute(
+            """
+            INSERT INTO expenses (user_id, amount, category, date, description)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (user_id, amount, category, date, description),
+        )
+        conn.commit()
+        return cursor.lastrowid
+    finally:
+        conn.close()

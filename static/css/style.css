@@ -693,6 +693,27 @@ a { color: inherit; text-decoration: none; }
     margin: 0;
 }
 
+.btn-add-expense {
+    margin-left: auto;
+    padding: 0.6rem 1.1rem;
+    border-radius: var(--radius-sm);
+    background: var(--ink);
+    color: var(--paper-card);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background 0.2s;
+}
+
+.btn-add-expense:hover { background: var(--accent); }
+
+.form-optional {
+    font-weight: 400;
+    color: var(--ink-faint);
+}
+
+select.form-input { cursor: pointer; }
+
 /* Stats row */
 .profile-stats {
     display: grid;
