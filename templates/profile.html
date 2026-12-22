@@ -14,6 +14,28 @@
         </div>
     </div>
 
+    <!-- Date filter -->
+    <div class="filter-bar">
+        <div class="filter-presets">
+            {% for label, p_from, p_to in presets %}
+            <a href="{{ url_for('profile', **({'from': p_from, 'to': p_to} if p_from else {})) }}"
+               class="filter-chip{% if label == active_label %} is-active{% endif %}">{{ label }}</a>
+            {% endfor %}
+        </div>
+        <form method="GET" action="{{ url_for('profile') }}" class="filter-form">
+            <label class="filter-field">
+                <span>From</span>
+                <input type="date" name="from" value="{{ date_from }}" class="form-input">
+            </label>
+            <label class="filter-field">
+                <span>To</span>
+                <input type="date" name="to" value="{{ date_to }}" class="form-input">
+            </label>
+            <button type="submit" class="filter-apply{% if active_label == 'Custom' %} is-active{% endif %}">Apply</button>
+        </form>
+    </div>
+    <p class="filter-showing">Showing: <strong>{{ range_label }}</strong></p>
+
     <!-- Stats row -->
     <div class="profile-stats">
         <div class="profile-stat-card">
@@ -60,7 +82,7 @@
                 </tbody>
             </table>
             {% else %}
-            <p class="profile-empty">No transactions yet.</p>
+            <p class="profile-empty">{% if filtered %}No transactions in this period.{% else %}No transactions yet.{% endif %}</p>
             {% endif %}
         </div>
 
@@ -83,7 +105,7 @@
                 {% endfor %}
             </div>
             {% else %}
-            <p class="profile-empty">No spending data yet.</p>
+            <p class="profile-empty">{% if filtered %}No spending in this period.{% else %}No spending data yet.{% endif %}</p>
             {% endif %}
         </div>
 
