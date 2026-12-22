@@ -3,6 +3,23 @@ from datetime import datetime
 from database.db import get_db
 
 
+def _date_filter(date_from=None, date_to=None):
+    """Build the extra WHERE clause and params for an optional date range.
+
+    Returns ("", []) when no dates are given, so callers behave exactly as
+    before. Only fixed SQL text is returned; the dates go in params.
+    """
+    clause = ""
+    params = []
+    if date_from:
+        clause += " AND date >= ?"
+        params.append(date_from)
+    if date_to:
+        clause += " AND date <= ?"
+        params.append(date_to)
+    return clause, params
+
+
 def get_user_by_id(user_id):
     conn = get_db()
     try:
@@ -30,18 +47,19 @@ def get_user_by_id(user_id):
     }
 
 
-def get_summary_stats(user_id):
+def get_summary_stats(user_id, date_from=None, date_to=None):
+    date_sql, date_params = _date_filter(date_from, date_to)
     conn = get_db()
     try:
         rows = conn.execute(
             """
             SELECT category, COALESCE(SUM(amount), 0) as total, COUNT(*) as cnt
             FROM expenses
-            WHERE user_id = ?
+            WHERE user_id = ?""" + date_sql + """
             GROUP BY category
             ORDER BY total DESC
             """,
-            (user_id,),
+            (user_id, *date_params),
         ).fetchall()
     finally:
         conn.close()
@@ -60,18 +78,19 @@ def get_summary_stats(user_id):
     }
 
 
-def get_recent_transactions(user_id, limit=10):
+def get_recent_transactions(user_id, limit=10, date_from=None, date_to=None):
+    date_sql, date_params = _date_filter(date_from, date_to)
     conn = get_db()
     try:
         rows = conn.execute(
             """
             SELECT date, description, category, amount
             FROM expenses
-            WHERE user_id = ?
+            WHERE user_id = ?""" + date_sql + """
             ORDER BY date DESC, created_at DESC
             LIMIT ?
             """,
-            (user_id, limit),
+            (user_id, *date_params, limit),
         ).fetchall()
     finally:
         conn.close()
@@ -90,18 +109,19 @@ def get_recent_transactions(user_id, limit=10):
     ]
 
 
-def get_category_breakdown(user_id):
+def get_category_breakdown(user_id, date_from=None, date_to=None):
+    date_sql, date_params = _date_filter(date_from, date_to)
     conn = get_db()
     try:
         rows = conn.execute(
             """
             SELECT category, SUM(amount) as total
             FROM expenses
-            WHERE user_id = ?
+            WHERE user_id = ?""" + date_sql + """
             GROUP BY category
             ORDER BY total DESC
             """,
-            (user_id,),
+            (user_id, *date_params),
         ).fetchall()
     finally:
         conn.close()
