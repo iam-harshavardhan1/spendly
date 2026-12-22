@@ -3,7 +3,7 @@ from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from functools import wraps
 
-from flask import Flask, flash, redirect, render_template, request, session, url_for
+from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
 from database.db import create_user, get_db, get_user_by_email, init_db, seed_db
@@ -13,6 +13,8 @@ from database.queries import (
     get_recent_transactions,
     get_category_breakdown,
     insert_expense,
+    get_expense_by_id,
+    update_expense,
 )
 
 app = Flask(__name__)
@@ -293,9 +295,30 @@ def add_expense():
     return render_expense_form({"date": date.today().isoformat()}, **page)
 
 
-@app.route("/expenses/<int:id>/edit")
+@app.route("/expenses/<int:id>/edit", methods=["GET", "POST"])
+@login_required
 def edit_expense(id):
-    return "Edit expense — coming in Step 8"
+    expense = get_expense_by_id(id, session["user_id"])
+    if expense is None:
+        abort(404)
+
+    page = dict(
+        page_title="Edit expense",
+        submit_label="Save changes",
+        action=url_for("edit_expense", id=id),
+    )
+    if request.method == "POST":
+        values, errors = validate_expense_form(request.form)
+        if errors:
+            return render_expense_form(request.form, errors, 400, **page)
+        update_expense(id, session["user_id"], **values)
+        flash("Expense updated.", "success")
+        return redirect(url_for("profile"))
+
+    # Show 450.0 as "450" and 10.5 as "10.50" in the amount box
+    amount = expense["amount"]
+    expense["amount"] = f"{amount:.0f}" if amount == int(amount) else f"{amount:.2f}"
+    return render_expense_form(expense, **page)
 
 
 @app.route("/expenses/<int:id>/delete")
