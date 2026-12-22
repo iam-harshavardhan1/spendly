@@ -1,5 +1,7 @@
 import sqlite3
 from datetime import date, datetime
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from functools import wraps
 
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
@@ -10,6 +12,7 @@ from database.queries import (
     get_summary_stats,
     get_recent_transactions,
     get_category_breakdown,
+    insert_expense,
 )
 
 app = Flask(__name__)
@@ -23,6 +26,81 @@ with app.app_context():
 # ------------------------------------------------------------------ #
 # Helpers                                                             #
 # ------------------------------------------------------------------ #
+
+CATEGORIES = [
+    "Food", "Transport", "Bills", "Health", "Entertainment", "Shopping", "Other",
+]
+MAX_AMOUNT = 1_000_000
+MAX_DESCRIPTION = 200
+
+
+def login_required(view):
+    """Send logged-out users to the login page."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get("user_id"):
+            return redirect(url_for("login"))
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def validate_expense_form(form):
+    """Check a submitted expense form.
+
+    Returns (values, errors). `values` holds the cleaned data ready for the
+    database; `errors` is a list of messages (empty when the form is valid).
+    """
+    errors = []
+    raw_amount = form.get("amount", "").strip()
+    category = form.get("category", "").strip()
+    raw_date = form.get("date", "").strip()
+    description = form.get("description", "").strip()
+
+    amount = None
+    try:
+        parsed = Decimal(raw_amount)
+    except InvalidOperation:
+        errors.append("Amount must be a number.")
+    else:
+        if not parsed.is_finite() or parsed <= 0:
+            errors.append("Amount must be a number greater than 0.")
+        elif parsed > MAX_AMOUNT:
+            errors.append("Amount can't be more than ₹10,00,000.")
+        else:
+            # Decimal rounds 10.555 up to 10.56; float round() would give 10.55
+            amount = float(parsed.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+    if category not in CATEGORIES:
+        errors.append("Please choose a category from the list.")
+
+    if not parse_iso_date(raw_date):
+        errors.append("Please enter a valid date.")
+    elif raw_date > date.today().isoformat():
+        errors.append("Date can't be in the future.")
+
+    if len(description) > MAX_DESCRIPTION:
+        errors.append(f"Description can't be longer than {MAX_DESCRIPTION} characters.")
+
+    values = {
+        "amount": amount,
+        "category": category,
+        "date": raw_date,
+        "description": description or None,
+    }
+    return values, errors
+
+
+def render_expense_form(form_values, errors=(), status=200, **page):
+    """Render the shared add/edit form, keeping what the user typed."""
+    for message in errors:
+        flash(message, "error")
+    return render_template(
+        "expense_form.html",
+        form=form_values,
+        categories=CATEGORIES,
+        today=date.today().isoformat(),
+        **page,
+    ), status
 
 def parse_iso_date(value):
     """Return value if it is a real YYYY-MM-DD date, otherwise None."""
@@ -196,9 +274,23 @@ def profile():
     )
 
 
-@app.route("/expenses/add")
+@app.route("/expenses/add", methods=["GET", "POST"])
+@login_required
 def add_expense():
-    return "Add expense — coming in Step 7"
+    page = dict(
+        page_title="Add expense",
+        submit_label="Save expense",
+        action=url_for("add_expense"),
+    )
+    if request.method == "POST":
+        values, errors = validate_expense_form(request.form)
+        if errors:
+            return render_expense_form(request.form, errors, 400, **page)
+        insert_expense(session["user_id"], **values)
+        flash("Expense added.", "success")
+        return redirect(url_for("profile"))
+
+    return render_expense_form({"date": date.today().isoformat()}, **page)
 
 
 @app.route("/expenses/<int:id>/edit")
