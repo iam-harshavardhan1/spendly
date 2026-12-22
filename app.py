@@ -15,6 +15,7 @@ from database.queries import (
     insert_expense,
     get_expense_by_id,
     update_expense,
+    delete_expense as delete_expense_row,
 )
 
 app = Flask(__name__)
@@ -205,7 +206,7 @@ def login():
 
 
 # ------------------------------------------------------------------ #
-# Placeholder routes — students will implement these                  #
+# Static pages, logout, dashboard and expenses                        #
 # ------------------------------------------------------------------ #
 
 @app.route("/terms")
@@ -321,9 +322,13 @@ def edit_expense(id):
     return render_expense_form(expense, **page)
 
 
-@app.route("/expenses/<int:id>/delete")
+@app.route("/expenses/<int:id>/delete", methods=["POST"])
+@login_required
 def delete_expense(id):
-    return "Delete expense — coming in Step 9"
+    if not delete_expense_row(id, session["user_id"]):
+        abort(404)
+    flash("Expense deleted.", "success")
+    return redirect(url_for("profile"))
 
 
 if __name__ == "__main__":
