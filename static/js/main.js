@@ -37,3 +37,14 @@
         if (e.key === 'Escape') closeModal();
     });
 }());
+
+
+// Confirm before submitting any form marked with data-confirm
+// (used by the Delete buttons on the dashboard)
+document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+        if (!window.confirm(form.getAttribute('data-confirm'))) {
+            e.preventDefault();
+        }
+    });
+});
