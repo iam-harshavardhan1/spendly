@@ -823,6 +823,10 @@ select.form-input { cursor: pointer; }
 
 .row-action:hover { color: var(--accent); text-decoration: underline; }
 
+.row-action-form { display: inline; }
+
+.row-action-danger:hover { color: var(--danger); }
+
 .visually-hidden {
     position: absolute;
     width: 1px;
